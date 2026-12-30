@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Tracker &amp; Daily Routine</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --surface:#ffffff; --ink:#1f2420; --muted:#6b756e;
+    --line:#e3e1da; --accent:#2f6f5e; --accent-soft:#e3efe9;
+    --good:#2f6f5e; --warn:#b9762f; --danger:#b4462f;
+    --cat-exercise:#3f8f5f; --cat-diet:#c3793a; --cat-work:#3b6fa0; --cat-sleep:#7d5ba6; --cat-dosdonts:#b5503f;
+    --dr-morning:#c98a2e; --dr-day:#2f85b0; --dr-night:#5c4b96;
+    --radius:14px; --font-display:'Fraunces',serif; --font-body:'Inter',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);padding-bottom:64px;}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  .bottomNav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom));z-index:50;box-shadow:0 -2px 10px rgba(0,0,0,0.06);}
+  .navBtn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:transparent;color:var(--muted);font-family:var(--font-body);font-size:0.72rem;font-weight:700;padding:8px 4px;border-radius:10px;cursor:pointer;}
+  .navBtn.active{color:var(--accent);background:var(--accent-soft);}
+  .navIcon{font-size:1.25rem;line-height:1;}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<style>
+  .wrap{max-width:760px;margin:0 auto;padding:28px 20px 60px;}
+  header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:18px;}
+  h1{font-family:var(--font-display);font-weight:700;font-size:1.7rem;margin:0;text-wrap:balance;}
+  .date{color:var(--muted);font-size:0.95rem;}
+  h2{font-family:var(--font-display);font-size:1.05rem;margin:0 0 12px;font-weight:700;}
+</style>
+<div class="wrap" id="view-task">
+  <header>
+    <h1>Task Tracker</h1>
+    <div class="date" id="todayLabel"></div>
+  </header>
+
+  <style>
+    .scoreRow{display:flex;gap:18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:22px;}
+    .ring{--pct:0;width:84px;height:84px;border-radius:50%;flex:none;
+      background:conic-gradient(var(--accent) calc(var(--pct)*1%), var(--line) 0);
+      display:flex;align-items:center;justify-content:center;}
+    .ring-inner{width:66px;height:66px;border-radius:50%;background:var(--surface);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:1.15rem;font-variant-numeric:tabular-nums;}
+    .scoreMeta{flex:1;}
+    .scoreMeta .big{color:var(--muted);font-size:0.9rem;}
+    .catBreak{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;}
+    .catChip{font-size:0.76rem;padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--ink);font-weight:600;}
+  </style>
+  <div class="scoreRow">
+    <div class="ring" id="ring"><div class="ring-inner" id="ringLabel">0%</div></div>
+    <div class="scoreMeta">
+      <div class="big">Today's completion, weighted by task importance</div>
+      <div class="catBreak" id="catBreak"></div>
+    </div>
+  </div>
+
+  <style>
+    .cat-section{margin-bottom:20px;}
+    .cat-title{display:flex;align-items:center;gap:8px;}
+    .dot{width:10px;height:10px;border-radius:50%;flex:none;}
+    .list{display:flex;flex-direction:column;gap:7px;margin-bottom:10px;}
+    .item{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:10px 12px;}
+    .item.done{background:var(--accent-soft);}
+    .check{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);background:var(--bg);flex:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;font-size:0.8rem;}
+    .item.done .check{background:var(--accent);border-color:var(--accent);}
+    .item .nameWrap{flex:1;min-width:0;}
+    .item .name{font-weight:500;}
+    .item .detail{font-size:0.74rem;color:var(--muted);margin-top:2px;font-weight:400;}
+    .item.done .name{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line);}
+    .item.done .detail{text-decoration:line-through;text-decoration-color:var(--line);}
+    .weight{font-size:1rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-0.01em;}
+    .catProgress{display:inline-block;width:84px;height:7px;border-radius:999px;background:var(--line);overflow:hidden;margin-left:auto;flex:none;}
+    .catProgress-fill{display:block;height:100%;min-width:2px;border-radius:999px;transition:width 0.2s ease;}
+    .del{border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:1.1rem;line-height:1;padding:2px 4px;flex:none;}
+    .del:hover{color:var(--danger);}
+    .empty{color:var(--muted);font-size:0.85rem;padding:6px 2px;}
+    .drCount{font-size:0.9rem;font-weight:800;color:var(--muted);margin-left:auto;white-space:nowrap;}
+  </style>
+  <div id="categories"></div>
+
+  <style>
+    .addBox{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:22px;}
+    .addGrid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-bottom:10px;}
+    .addGrid input[type=text]{grid-column:1/-1;}
+    @media (max-width:520px){.addGrid{grid-template-columns:1fr 1fr;} .addGrid input[type=text]{grid-column:1/-1;}}
+    .addBox input,.addBox select{border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-family:var(--font-body);font-size:0.9rem;background:var(--bg);color:var(--ink);width:100%;}
+    .addBox label.chk{display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--muted);}
+    .addBox .row2{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+    .addBox button{border:none;background:var(--accent);color:#fff;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer;font-family:var(--font-body);}
+  </style>
+  <form class="addBox" id="addForm">
+    <div class="addGrid">
+      <input id="newName" type="text" placeholder="Add a habit or routine item" autocomplete="off">
+      <input id="newDetails" type="text" placeholder="Details (optional)" autocomplete="off" style="grid-column:1/-1;">
+      <select id="newCat">
+        <option value="exercise">Exercise</option>
+        <option value="diet">Diet</option>
+        <option value="work">Work</option>
+        <option value="sleep">Sleep</option>
+        <option value="dosdonts">DOs &amp; DON'Ts</option>
+      </select>
+      <input id="newWeight" type="number" min="0" max="100" value="10" title="Weightage % within this category">
+    </div>
+    <div class="row2" style="justify-content:flex-end;">
+      <button type="submit">Add</button>
+    </div>
+    <div class="date" id="weightHint" style="font-size:0.78rem;margin-top:8px;"></div>
+  </form>
+
+  <style>
+    .remarkBox{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:26px;}
+    .remarkBox textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:8px;padding:10px;font-family:var(--font-body);font-size:0.9rem;background:var(--bg);color:var(--ink);resize:vertical;}
+  </style>
+  <div class="remarkBox">
+    <h2>Today's remarks</h2>
+    <textarea id="remark" placeholder="Anything worth noting about today..."></textarea>
+  </div>
+
+  <style>
+    .trendHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+    .toggle{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;}
+    .toggle button{border:none;background:transparent;padding:6px 14px;border-radius:999px;font-family:var(--font-body);font-weight:600;font-size:0.82rem;color:var(--muted);cursor:pointer;}
+    .toggle button.active{background:var(--accent);color:#fff;}
+    .chart{display:flex;align-items:flex-end;gap:4px;height:120px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 10px 6px;}
+    .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;}
+    .bar-track{flex:1;width:100%;display:flex;align-items:flex-end;}
+    .bar{width:100%;border-radius:4px 4px 0 0;background:var(--line);min-height:2px;}
+    .bar.hasdata{background:var(--accent);}
+    .bar-lbl{font-size:0.62rem;color:var(--muted);white-space:nowrap;}
+    .avgLine{color:var(--muted);font-size:0.8rem;margin-top:8px;}
+  </style>
+  <section>
+    <div class="trendHead">
+      <h2 style="margin:0;">Trends</h2>
+      <div class="toggle" id="trendToggle">
+        <button data-span="7" class="active">Week</button>
+        <button data-span="30">Month</button>
+      </div>
+    </div>
+    <div class="chart" id="chart"></div>
+    <div class="avgLine" id="avgLine"></div>
+  </section>
+</div>
+
+<div class="wrap" id="view-daily" style="display:none;">
+  <header>
+    <h1>Daily Routine</h1>
+    <div class="date" id="drToday"></div>
+  </header>
+
+  <div class="scoreRow">
+    <div class="ring" id="drRing"><div class="ring-inner" id="drRingLabel">0%</div></div>
+    <div class="scoreMeta">
+      <div class="big" id="drSummary">0 of 0 done today</div>
+      <div id="drStreak" style="margin-top:6px;font-size:0.82rem;color:var(--muted);"></div>
+    </div>
+  </div>
+
+  <div id="drCategories"></div>
+
+  <div class="addBox">
+    <h2 style="margin:0 0 10px;">Add a checklist item</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input id="drNewName" type="text" placeholder="e.g. Drink water first thing" autocomplete="off" style="flex:2;min-width:160px;">
+      <select id="drNewCat" style="flex:1;min-width:140px;">
+        <option value="morning">Morning Routine</option>
+        <option value="day">Day Routine</option>
+        <option value="night">Night Routine</option>
+      </select>
+      <button type="button" id="drAddBtn" style="border:none;background:var(--accent);color:#fff;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer;font-family:var(--font-body);flex:none;">Add</button>
+    </div>
+  </div>
+</div>
+
+<nav class="bottomNav" id="bottomNav">
+  <button class="navBtn active" data-view="task" type="button">
+    <span class="navIcon">📝</span><span class="navLabel">Task Tracker</span>
+  </button>
+  <button class="navBtn" data-view="daily" type="button">
+    <span class="navIcon">🗓️</span><span class="navLabel">Daily Routine</span>
+  </button>
+</nav>
+
+<script>
+(function(){
+  const LOCAL_KEY = 'routine-tracker-v2';
+  const CATS = [
+    {id:'exercise', label:'Exercise', varName:'--cat-exercise', scored:true},
+    {id:'diet', label:'Diet', varName:'--cat-diet', scored:true},
+    {id:'work', label:'Work', varName:'--cat-work', scored:true},
+    {id:'sleep', label:'Sleep', varName:'--cat-sleep', scored:true},
+    {id:'dosdonts', label:"DOs & DON'Ts", varName:'--cat-dosdonts', scored:false}
+  ];
+  const todayStr = () => new Date().toISOString().slice(0,10);
+  const cryptoId = () => Math.random().toString(36).slice(2,10);
+
+  const DEFAULT_HABITS = [
+    {name:'30 min walk or workout', details:'Brisk walk is fine on site days', category:'exercise', weight:60},
+    {name:'Stretching', details:'', category:'exercise', weight:40},
+    {name:'Drink 2.5L water', details:'Track with a marked bottle', category:'diet', weight:60},
+    {name:'No sugary snacks', details:'', category:'diet', weight:40},
+    {name:'Core sample / log review done on time', details:'', category:'work', weight:60},
+    {name:'UPPSC study block', details:'One subject per session, with notes', category:'work', weight:40},
+    {name:'7+ hours sleep', details:'', category:'sleep', weight:70},
+    {name:'No screen 30 min before bed', details:'', category:'sleep', weight:30},
+    {name:"Do a safety walk-around before starting the shift", details:'', category:'dosdonts', weight:0},
+    {name:"Don't skip logging an observation, however minor", details:'', category:'dosdonts', weight:0}
+  ];
+
+  // ---- Local (per-browser) store ----
+  function makeLocalStore(){
+    let data = {habits:[], logs:{}};
+    try{
+      const raw = localStorage.getItem(LOCAL_KEY);
+      if(raw) data = JSON.parse(raw);
+    }catch(e){}
+    const listeners = [];
+    function persist(){ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(data)); }catch(e){} }
+    function notify(){ listeners.forEach(cb=>cb()); }
+    if(data.habits.length===0){
+      data.habits = DEFAULT_HABITS.map(h=>({id:cryptoId(), ...h}));
+      persist();
+    }
+    return {
+      backend:'local',
+      onChange(cb){ listeners.push(cb); },
+      getHabits(){ return data.habits; },
+      getLogs(){ return data.logs; },
+      addHabit(h){ data.habits.push({id:cryptoId(), ...h}); persist(); notify(); },
+      updateHabit(id, patch){
+        const h = data.habits.find(x=>x.id===id);
+        if(h){ Object.assign(h, patch); persist(); notify(); }
+      },
+      deleteHabit(id){ data.habits = data.habits.filter(x=>x.id!==id); persist(); notify(); },
+      toggleDone(date, habitId){
+        const log = data.logs[date] || {done:{}, remark:''};
+        if(log.done[habitId]) delete log.done[habitId]; else log.done[habitId]=true;
+        data.logs[date] = log; persist(); notify();
+      },
+      setRemark(date, text){
+        const log = data.logs[date] || {done:{}, remark:''};
+        log.remark = text; data.logs[date] = log; persist(); notify();
+      }
+    };
+  }
+
+  let store = makeLocalStore();
+
+  function getLog(date){
+    const logs = store.getLogs();
+    return logs[date] || {done:{}, remark:''};
+  }
+
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function categoryPercent(date, catId){
+    const logs = store.getLogs();
+    const log = logs[date] || {done:{}};
+    const habits = store.getHabits().filter(h=>h.category===catId);
+    const totalW = habits.reduce((a,h)=>a+Number(h.weight||0),0);
+    if(!totalW) return null;
+    let doneW = 0;
+    habits.forEach(h=>{ if(log.done[h.id]) doneW += Number(h.weight||0); });
+    return Math.round(100*doneW/totalW);
+  }
+
+  function categoryWeightTotal(catId){
+    return store.getHabits().filter(h=>h.category===catId).reduce((a,h)=>a+Number(h.weight||0),0);
+  }
+
+  function dayPercent(date){
+    const parts = CATS.filter(c=>c.scored).map(c=>categoryPercent(date, c.id)).filter(p=>p!==null);
+    if(parts.length===0) return null;
+    const sum = parts.reduce((a,p)=>a+p,0);
+    return Math.round(sum/parts.length);
+  }
+
+  // ---- DOM refs ----
+  const todayLabel = document.getElementById('todayLabel');
+  const ring = document.getElementById('ring');
+  const ringLabel = document.getElementById('ringLabel');
+  const catBreak = document.getElementById('catBreak');
+  const categoriesEl = document.getElementById('categories');
+  const addForm = document.getElementById('addForm');
+  const newName = document.getElementById('newName');
+  const newDetails = document.getElementById('newDetails');
+  const newCat = document.getElementById('newCat');
+  const newWeight = document.getElementById('newWeight');
+  const weightHint = document.getElementById('weightHint');
+  const remarkEl = document.getElementById('remark');
+  const chart = document.getElementById('chart');
+  const avgLine = document.getElementById('avgLine');
+  const trendToggle = document.getElementById('trendToggle');
+
+  let trendSpan = 7;
+  let editingId = null;
+
+  function fmtToday(){
+    return new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+  }
+
+  function render(){
+    const t = todayStr();
+    const log = getLog(t);
+    todayLabel.textContent = fmtToday();
+
+    const pct = dayPercent(t) ?? 0;
+    ring.style.setProperty('--pct', pct);
+    ringLabel.textContent = pct+'%';
+
+    catBreak.innerHTML = CATS.filter(c=>c.scored).map(c=>{
+      const p = categoryPercent(t, c.id);
+      return `<span class="catChip" style="background:color-mix(in srgb, var(${c.varName}) 20%, var(--accent-soft));font-size:0.85rem;font-weight:800;">${c.label}: ${p===null?'—':p+'%'}</span>`;
+    }).join('');
+
+    categoriesEl.innerHTML = '';
+    CATS.forEach(cat=>{
+      const habits = store.getHabits().filter(h=>h.category===cat.id);
+      const catTotal = categoryWeightTotal(cat.id);
+      const section = document.createElement('div');
+      section.className = 'cat-section';
+      const title = document.createElement('div');
+      title.className = 'cat-title';
+      const totalColor = catTotal===100 ? 'var(--good)' : (catTotal>100 ? 'var(--danger)' : 'var(--warn)');
+      const totalBadge = cat.scored
+        ? `<span class="catProgress" title="${catTotal}% assigned"><span class="catProgress-fill" style="width:${Math.min(100,catTotal)}%;background:${totalColor};"></span></span>`
+        : `<span style="font-size:0.78rem;color:var(--muted);margin-left:auto;">Checklist — no weightage</span>`;
+      title.innerHTML = `<span class="dot" style="background:var(${cat.varName});"></span><h2 style="margin:0;">${cat.label}</h2>${totalBadge}`;
+      title.style.display='flex'; title.style.alignItems='center';
+      section.appendChild(title);
+      const list = document.createElement('div');
+      list.className = 'list';
+      if(habits.length===0){
+        list.innerHTML = '<div class="empty">No items in this category yet.</div>';
+      }
+      habits.forEach(h=>{
+        const done = !!log.done[h.id];
+        const row = document.createElement('div');
+        row.className = 'item'+(done?' done':'');
+        row.style.borderLeftColor = `var(${cat.varName})`;
+
+        if(editingId === h.id){
+          row.style.flexWrap = 'wrap';
+          row.innerHTML = `
+            <input type="text" class="editName" value="${escapeHtml(h.name)}" placeholder="Name" style="flex:2;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--bg);color:var(--ink);font-family:var(--font-body);">
+            <input type="text" class="editDetails" value="${escapeHtml(h.details||'')}" placeholder="Details (optional)" style="flex:3;min-width:160px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--bg);color:var(--ink);font-family:var(--font-body);">
+            <select class="editCat" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--bg);color:var(--ink);">
+              ${CATS.map(c2=>`<option value="${c2.id}" ${c2.id===h.category?'selected':''}>${c2.label}</option>`).join('')}
+            </select>
+            <input type="number" class="editWeight" min="0" max="100" value="${h.weight||0}" style="width:70px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--bg);color:var(--ink);${cat.scored?'':'display:none;'}" title="Weightage % within this category">
+            <button type="button" class="editSave" style="border:none;background:var(--accent);color:#fff;border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer;">Save</button>
+            <button type="button" class="editCancel" style="border:none;background:transparent;color:var(--muted);cursor:pointer;padding:6px 8px;">Cancel</button>
+          `;
+          const editCatSel = row.querySelector('.editCat');
+          const editWeightInp = row.querySelector('.editWeight');
+          editCatSel.addEventListener('change', ()=>{
+            const nowScored = CATS.find(c2=>c2.id===editCatSel.value)?.scored;
+            editWeightInp.style.display = nowScored ? '' : 'none';
+          });
+          row.querySelector('.editSave').addEventListener('click',()=>{
+            const name = row.querySelector('.editName').value.trim();
+            if(!name) return;
+            store.updateHabit(h.id, {
+              name,
+              details: row.querySelector('.editDetails').value.trim(),
+              category: editCatSel.value,
+              weight: Math.min(100, Math.max(0, Number(editWeightInp.value)||0))
+            });
+            editingId = null;
+            render();
+          });
+          row.querySelector('.editCancel').addEventListener('click',()=>{
+            editingId = null;
+            render();
+          });
+        } else {
+          row.innerHTML = `
+            <button class="check" aria-label="Toggle done">${done?'✓':''}</button>
+            <div class="nameWrap">
+              <div class="name">${escapeHtml(h.name)}</div>
+              ${h.details?`<div class="detail">${escapeHtml(h.details)}</div>`:''}
+            </div>
+            ${cat.scored?`<span class="weight" style="color:var(${cat.varName});">${h.weight}%</span>`:''}
+            <button class="edit" aria-label="Edit" style="border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:0.95rem;padding:2px 4px;flex:none;">✎</button>
+            <button class="del" aria-label="Remove">×</button>
+          `;
+          row.querySelector('.check').addEventListener('click',()=>{
+            store.toggleDone(t, h.id);
+          });
+          row.querySelector('.edit').addEventListener('click',()=>{
+            editingId = h.id;
+            render();
+          });
+          row.querySelector('.del').addEventListener('click',()=>{
+            store.deleteHabit(h.id);
+          });
+        }
+        list.appendChild(row);
+      });
+      section.appendChild(list);
+      categoriesEl.appendChild(section);
+    });
+
+    if(document.activeElement !== remarkEl){
+      remarkEl.value = log.remark || '';
+    }
+
+    updateWeightHint();
+    renderChart();
+  }
+
+  function updateWeightHint(){
+    const cat = CATS.find(c=>c.id===newCat.value);
+    if(!cat.scored){
+      newWeight.style.display = 'none';
+      weightHint.textContent = `${cat.label} is a plain checklist — no weightage needed.`;
+      weightHint.style.color = 'var(--muted)';
+      return;
+    }
+    newWeight.style.display = '';
+    const used = categoryWeightTotal(newCat.value);
+    const remaining = 100 - used;
+    weightHint.textContent = `${cat.label}: ${used}% assigned so far, ${remaining}% remaining`;
+    weightHint.style.color = remaining < 0 ? 'var(--danger)' : 'var(--muted)';
+  }
+
+  function renderChart(){
+    const days = [];
+    for(let i=trendSpan-1;i>=0;i--){
+      const d = new Date(Date.now()-i*86400000);
+      days.push(d.toISOString().slice(0,10));
+    }
+    chart.innerHTML = '';
+    let sum=0, count=0;
+    const logs = store.getLogs();
+    days.forEach(d=>{
+      const p = logs[d] ? dayPercent(d) : null;
+      const col = document.createElement('div');
+      col.className = 'bar-col';
+      const dt = new Date(d);
+      const lbl = trendSpan===7
+        ? dt.toLocaleDateString(undefined,{weekday:'narrow'})
+        : (dt.getDate()%5===0 || d===days[days.length-1] ? dt.getDate() : '');
+      const h = p===null? 2 : Math.max(2, p);
+      col.innerHTML = `<div class="bar-track"><div class="bar ${p!==null?'hasdata':''}" style="height:${h}%"></div></div><div class="bar-lbl">${lbl}</div>`;
+      chart.appendChild(col);
+      if(p!==null){ sum+=p; count++; }
+    });
+    avgLine.textContent = count ? `Average: ${Math.round(sum/count)}% over the last ${trendSpan===7?'7 days':'30 days'}` : 'No data yet for this period';
+  }
+
+  trendToggle.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      trendToggle.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      trendSpan = Number(btn.dataset.span);
+      renderChart();
+    });
+  });
+
+  newCat.addEventListener('change', updateWeightHint);
+
+  addForm.addEventListener('submit', (e)=>{
+    e.preventDefault();
+    const name = newName.value.trim();
+    if(!name) return;
+    const cat = CATS.find(c=>c.id===newCat.value);
+    store.addHabit({
+      name, details:newDetails.value.trim(), category:newCat.value,
+      weight: cat.scored ? Math.min(100,Math.max(0,Number(newWeight.value)||0)) : 0
+    });
+    newName.value=''; newDetails.value=''; newWeight.value='10';
+    render();
+  });
+
+  let remarkTimer = null;
+  remarkEl.addEventListener('input', ()=>{
+    const val = remarkEl.value;
+    clearTimeout(remarkTimer);
+    remarkTimer = setTimeout(()=>{ store.setRemark(todayStr(), val); }, 600);
+  });
+
+  store.onChange(render);
+  render();
+})();
+</script>
+
+<script>
+(function(){
+  const views = { task: document.getElementById('view-task'), daily: document.getElementById('view-daily') };
+  const navBtns = document.querySelectorAll('.navBtn');
+  const VIEW_KEY = 'routine-tracker-active-view';
+  function showView(name){
+    Object.keys(views).forEach(k=>{ views[k].style.display = (k===name) ? '' : 'none'; });
+    navBtns.forEach(b=> b.classList.toggle('active', b.dataset.view===name));
+    try{ localStorage.setItem(VIEW_KEY, name); }catch(e){}
+  }
+  navBtns.forEach(b=>{ b.addEventListener('click', ()=> showView(b.dataset.view)); });
+  let initialView = 'task';
+  try{ if(localStorage.getItem(VIEW_KEY)==='daily') initialView = 'daily'; }catch(e){}
+  showView(initialView);
+})();
+</script>
+
+<script>
+(function(){
+  const DR_KEY = 'daily-routine-simple-v1';
+  const DR_CATS = [
+    {id:'morning', label:'Morning Routine', varName:'--dr-morning'},
+    {id:'day', label:'Day Routine', varName:'--dr-day'},
+    {id:'night', label:'Night Routine', varName:'--dr-night'}
+  ];
+  const DR_DEFAULTS = [
+    {name:'Wake up on time', category:'morning'},
+    {name:'Freshen up & get ready', category:'morning'},
+    {name:'5–10 min stretching', category:'morning'},
+    {name:"Review today's priorities", category:'morning'},
+    {name:'Stay hydrated through the day', category:'day'},
+    {name:'Take short breaks between tasks', category:'day'},
+    {name:'Lunch on time', category:'day'},
+    {name:'Finish top priority task', category:'day'},
+    {name:"Note down tomorrow's plan", category:'night'},
+    {name:'No screens 30 min before bed', category:'night'},
+    {name:'Lay out clothes/gear for tomorrow', category:'night'},
+    {name:'Lights out on time', category:'night'}
+  ];
+  const drTodayStr = () => new Date().toISOString().slice(0,10);
+  const drId = () => Math.random().toString(36).slice(2,10);
+
+  function makeDrStore(){
+    let data = {items:[], logs:{}};
+    try{
+      const raw = localStorage.getItem(DR_KEY);
+      if(raw) data = JSON.parse(raw);
+    }catch(e){}
+    const listeners = [];
+    function persist(){ try{ localStorage.setItem(DR_KEY, JSON.stringify(data)); }catch(e){} }
+    function notify(){ listeners.forEach(cb=>cb()); }
+    if(data.items.length===0){
+      data.items = DR_DEFAULTS.map(it=>({id:drId(), ...it}));
+      persist();
+    }
+    return {
+      onChange(cb){ listeners.push(cb); },
+      getItems(){ return data.items; },
+      getLogs(){ return data.logs; },
+      addItem(it){ data.items.push({id:drId(), ...it}); persist(); notify(); },
+      updateItem(id, patch){
+        const it = data.items.find(x=>x.id===id);
+        if(it){ Object.assign(it, patch); persist(); notify(); }
+      },
+      deleteItem(id){ data.items = data.items.filter(x=>x.id!==id); persist(); notify(); },
+      toggleDone(date, itemId){
+        const log = data.logs[date] || {done:{}};
+        if(log.done[itemId]) delete log.done[itemId]; else log.done[itemId]=true;
+        data.logs[date] = log; persist(); notify();
+      }
+    };
+  }
+
+  const drStore = makeDrStore();
+
+  function drEscapeHtml(s){
+    return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function drDayComplete(items, logs, dateStr){
+    const log = logs[dateStr];
+    if(!log) return false;
+    return items.length>0 && items.every(it=>log.done && log.done[it.id]);
+  }
+
+  function drStreak(){
+    const items = drStore.getItems();
+    if(items.length===0) return 0;
+    const logs = drStore.getLogs();
+    let d = new Date();
+    if(!drDayComplete(items, logs, d.toISOString().slice(0,10))) d.setDate(d.getDate()-1);
+    let streak = 0;
+    while(true){
+      const key = d.toISOString().slice(0,10);
+      if(drDayComplete(items, logs, key)){ streak++; d.setDate(d.getDate()-1); } else break;
+    }
+    return streak;
+  }
+
+  const drToday = document.getElementById('drToday');
+  const drRing = document.getElementById('drRing');
+  const drRingLabel = document.getElementById('drRingLabel');
+  const drSummary = document.getElementById('drSummary');
+  const drStreakEl = document.getElementById('drStreak');
+  const drCategoriesEl = document.getElementById('drCategories');
+  const drNewName = document.getElementById('drNewName');
+  const drNewCat = document.getElementById('drNewCat');
+  const drAddBtn = document.getElementById('drAddBtn');
+
+  let drEditingId = null;
+
+  function drFmtToday(){
+    return new Date().toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
+  }
+
+  function drRender(){
+    const t = drTodayStr();
+    const logs = drStore.getLogs();
+    const log = logs[t] || {done:{}};
+    const items = drStore.getItems();
+    drToday.textContent = drFmtToday();
+
+    const doneCount = items.filter(it=>log.done[it.id]).length;
+    const pct = items.length ? Math.round(100*doneCount/items.length) : 0;
+    drRing.style.setProperty('--pct', pct);
+    drRingLabel.textContent = pct+'%';
+    drSummary.textContent = `${doneCount} of ${items.length} done today`;
+
+    const streak = drStreak();
+    drStreakEl.textContent = streak>0 ? `🔥 ${streak} day streak of a fully completed routine` : 'Complete every item today to start a streak';
+
+    drCategoriesEl.innerHTML = '';
+    DR_CATS.forEach(cat=>{
+      const catItems = items.filter(it=>it.category===cat.id);
+      const catDone = catItems.filter(it=>log.done[it.id]).length;
+      const section = document.createElement('div');
+      section.className = 'cat-section';
+      const title = document.createElement('div');
+      title.className = 'cat-title';
+      title.style.display='flex'; title.style.alignItems='center';
+      title.innerHTML = `<span class="dot" style="background:var(${cat.varName});"></span><h2 style="margin:0;">${cat.label}</h2><span class="drCount">${catDone}/${catItems.length}</span>`;
+      section.appendChild(title);
+      const list = document.createElement('div');
+      list.className = 'list';
+      if(catItems.length===0){
+        list.innerHTML = '<div class="empty">No items in this category yet.</div>';
+      }
+      catItems.forEach(it=>{
+        const done = !!log.done[it.id];
+        const row = document.createElement('div');
+        row.className = 'item'+(done?' done':'');
+        row.style.borderLeftColor = `var(${cat.varName})`;
+
+        if(drEditingId === it.id){
+          row.style.flexWrap = 'wrap';
+          row.innerHTML = `
+            <input type="text" class="drEditName" value="${drEscapeHtml(it.name)}" placeholder="Name" style="flex:2;min-width:160px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--bg);color:var(--ink);font-family:var(--font-body);">
+            <select class="drEditCat" style="border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--bg);color:var(--ink);">
+              ${DR_CATS.map(c2=>`<option value="${c2.id}" ${c2.id===it.category?'selected':''}>${c2.label}</option>`).join('')}
+            </select>
+            <button type="button" class="drEditSave" style="border:none;background:var(--accent);color:#fff;border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer;">Save</button>
+            <button type="button" class="drEditCancel" style="border:none;background:transparent;color:var(--muted);cursor:pointer;padding:6px 8px;">Cancel</button>
+          `;
+          row.querySelector('.drEditSave').addEventListener('click',()=>{
+            const name = row.querySelector('.drEditName').value.trim();
+            if(!name) return;
+            drStore.updateItem(it.id, { name, category: row.querySelector('.drEditCat').value });
+            drEditingId = null;
+            drRender();
+          });
+          row.querySelector('.drEditCancel').addEventListener('click',()=>{
+            drEditingId = null;
+            drRender();
+          });
+        } else {
+          row.innerHTML = `
+            <button class="check" aria-label="Toggle done">${done?'✓':''}</button>
+            <div class="nameWrap">
+              <div class="name">${drEscapeHtml(it.name)}</div>
+            </div>
+            <button class="edit" aria-label="Edit" style="border:none;background:transparent;color:var(--muted);cursor:pointer;font-size:0.95rem;padding:2px 4px;flex:none;">✎</button>
+            <button class="del" aria-label="Remove">×</button>
+          `;
+          row.querySelector('.check').addEventListener('click',()=>{
+            drStore.toggleDone(t, it.id);
+          });
+          row.querySelector('.edit').addEventListener('click',()=>{
+            drEditingId = it.id;
+            drRender();
+          });
+          row.querySelector('.del').addEventListener('click',()=>{
+            drStore.deleteItem(it.id);
+          });
+        }
+        list.appendChild(row);
+      });
+      section.appendChild(list);
+      drCategoriesEl.appendChild(section);
+    });
+  }
+
+  drAddBtn.addEventListener('click', ()=>{
+    const name = drNewName.value.trim();
+    if(!name) return;
+    drStore.addItem({ name, category: drNewCat.value });
+    drNewName.value='';
+    drRender();
+  });
+  drNewName.addEventListener('keydown', (e)=>{
+    if(e.key==='Enter'){ e.preventDefault(); drAddBtn.click(); }
+  });
+
+  drStore.onChange(drRender);
+  drRender();
+})();
+</script>
+
+</body>
+</html>
